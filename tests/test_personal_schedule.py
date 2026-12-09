@@ -56,6 +56,33 @@ class PersonalScheduleTests(unittest.TestCase):
         self.assertIsNone(error)
         self.assertNotIn("TEST_SECRET_SENTINEL", output.getvalue())
 
+    def test_device_lookup_uses_list_endpoint_and_bound_deviceid(self):
+        import time
+        def get(url, **kwargs):
+            if not url.endswith('/v1/device/lists.json'):
+                return SimpleNamespace(status_code=500, json=lambda: {})
+            return SimpleNamespace(status_code=200, json=lambda: {
+                "code": 1, "data": [
+                    {"device_type": 2, "deviceid": "PHONE"},
+                    {"device_type": 0, "productId": "91", "deviceid": "ab:cd:12:34", "mac": "DIFFERENT"}
+                ]})
+        scope = {"requests": SimpleNamespace(get=get), "time": time}
+        load_functions(ROOT / "util" / "zepp_helper.py", {"get_user_device_id"}, scope)
+        self.assertEqual(scope["get_user_device_id"]("test-token", "test-user"), "ABCD1234")
+
+    def test_device_lookup_rejects_failed_empty_or_non_band_responses(self):
+        import time
+        for status, payload in [(500, {}), (200, {"code": 0, "data": [{"device_type": 0, "deviceid": "BAD"}]}),
+                                (200, {"code": 1, "data": []}),
+                                (200, {"code": 1, "data": [{"device_type": 2, "deviceid": "PHONE"}]}),
+                                (200, {"code": 1, "data": [{"device_type": 0, "mac": "NOT_A_DEVICE_ID"}]})]:
+            with self.subTest(status=status, payload=payload):
+                response = SimpleNamespace(status_code=status, json=lambda: payload)
+                scope = {"requests": SimpleNamespace(get=lambda *a, **kw: response), "time": time}
+                load_functions(ROOT / "util" / "zepp_helper.py", {"get_user_device_id"}, scope)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertIsNone(scope["get_user_device_id"]("test-token", "test-user"))
+
 
 if __name__ == "__main__":
     unittest.main()

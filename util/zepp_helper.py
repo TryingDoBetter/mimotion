@@ -241,30 +241,34 @@ def renew_login_token(login_token) -> (str | None, str | None):
 
 # 查询用户在华米云端绑定的手环/手表设备ID
 def get_user_device_id(app_token, userid) -> str | None:
-    url = f"https://api-mifit-cn.huami.com/v1/device/binds.json?userid={userid}"
+    url = "https://api-mifit-cn.huami.com/v1/device/lists.json"
+    now = int(time.time())
+    params = {
+        "t": now, "callid": now, "userid": userid, "device": "android_35",
+        "device_type": "android_phone", "enableMultiDevice": "false", "v": "2.0",
+        "lang": "zh_CN", "channel": "Normal", "country": "CN",
+        "timezone": "Asia/Shanghai", "cv": "50813_6.14.0",
+    }
     headers = {
         "apptoken": app_token,
         "User-Agent": "MiFit6.14.0 (M2007J1SC; Android 12; Density/2.75)"
     }
     try:
-        resp = requests.get(url, headers=headers, timeout=5).json()
-        items = resp.get("items", [])
-        if items:
-            # 1. 优先匹配 deviceType == 0 (手环/手表)
-            for item in items:
-                if item.get("deviceType") == 0:
-                    dev_id = item.get("deviceId") or item.get("mac")
-                    if dev_id:
-                        return str(dev_id).replace(":", "").upper()
-            # 2. 备选：按名称匹配
-            for item in items:
-                name = str(item.get("productName", "")).lower()
-                if any(k in name for k in ["band", "watch", "手环", "手表"]):
-                    dev_id = item.get("deviceId") or item.get("mac")
-                    if dev_id:
-                        return str(dev_id).replace(":", "").upper()
+        response = requests.get(url, params=params, headers=headers, timeout=10)
+        if response.status_code != 200:
+            print("查询设备列表失败：HTTP %d" % response.status_code)
+            return None
+        resp = response.json()
+        if not isinstance(resp, dict) or resp.get("code") != 1 or not isinstance(resp.get("data"), list):
+            print("查询设备列表失败：无有效设备列表")
+            return None
+        for item in resp["data"]:
+            if isinstance(item, dict) and item.get("device_type") in (0, "0"):
+                dev_id = item.get("deviceid")
+                if dev_id:
+                    return str(dev_id).replace(":", "").upper()
     except Exception as e:
-        print(f"查询设备列表异常: {e}")
+        print(f"查询设备列表异常: {type(e).__name__}")
     return None
 
 
