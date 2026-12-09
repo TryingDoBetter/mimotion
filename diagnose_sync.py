@@ -53,8 +53,11 @@ def inspect_devices():
         result["list_field_present"] = isinstance(items, list)
         if isinstance(items, list):
             result["device_count"] = len(items)
-            result["devices"] = [{"type": item.get("deviceType", item.get("type")),
+            result["devices"] = [{"type": item.get("deviceType", item.get("type", item.get("device_type"))),
                                   "product_id": item.get("productId"),
+                                  "product_name": item.get("productName"),
+                                  "active_status": item.get("activeStatus"),
+                                  "fields": sorted(item.keys()),
                                   "has_device_id": bool(item.get("deviceId") or item.get("deviceid") or item.get("mac"))}
                                  for item in items if isinstance(item, dict)]
         print(json.dumps(result, ensure_ascii=False))
@@ -67,3 +70,4 @@ if __name__ == "__main__":
         # No exception URL, credential or full account response in public logs.
         print("READ_ONLY_DIAGNOSTIC_FAILED:", type(exc).__name__)
         raise SystemExit(1)
+
