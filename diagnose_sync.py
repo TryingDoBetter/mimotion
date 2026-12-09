@@ -52,6 +52,16 @@ def inspect_devices():
         result["list_field_present"] = isinstance(items, list)
         if isinstance(items, list):
             result["device_count"] = len(items)
+            trial = main.user_tokens.get(runner.user, {}).get("virtual_binding_trial")
+            if trial:
+                current_ids = {str(item["deviceid"]).replace(":", "").upper()
+                               for item in items if isinstance(item, dict) and item.get("deviceid")}
+                previous_ids = set(trial.get("before_ids", []))
+                result["trial"] = {"attempted": bool(trial.get("attempted")),
+                                   "previous_count": len(previous_ids),
+                                   "previous_records_preserved": previous_ids.issubset(current_ids),
+                                   "trial_record_visible": trial.get("device_id") in current_ids,
+                                   "upload_using_trial": main.user_tokens[runner.user].get("bound_device_id") == trial.get("device_id")}
             result["devices"] = [{"type": item.get("deviceType", item.get("type", item.get("device_type"))),
                                   "product_id": item.get("productId"),
                                   "product_name": item.get("productName"),
