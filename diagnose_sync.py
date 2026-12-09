@@ -1,0 +1,54 @@
+"""Read-only device diagnostics; never submit steps or bind/unbind devices."""
+import json
+import os
+import time
+
+import requests
+import main
+
+
+def inspect_devices():
+    config = json.loads(os.environ["CONFIG"])
+    main.aes_key = os.environ["AES_KEY"].encode("utf-8")
+    cached = main.prepare_user_tokens().get(config["USER"], {})
+    token, user_id = cached.get("app_token"), cached.get("user_id")
+    if not token or not user_id:
+        raise ValueError("No cached login; no login or mutation attempted")
+    now = int(time.time())
+    headers = {"apptoken": token, "User-Agent": "MiFit6.14.0 (2211133C; Android 15; Density/2.75)"}
+    queries = [
+        ("binds", "https://api-mifit-cn.huami.com/v1/device/binds.json", {"userid": user_id}, "items"),
+        ("lists", "https://api-mifit-cn.huami.com/v1/device/lists.json", {
+            "t": now, "callid": now, "userid": user_id, "device": "android_35",
+            "device_type": "android_phone", "enableMultiDevice": "false", "v": "2.0",
+            "lang": "zh_CN", "channel": "Normal", "country": "CN",
+            "timezone": "Asia/Shanghai", "cv": "50813_6.14.0",
+        }, "data"),
+    ]
+    for name, url, params, field in queries:
+        response = requests.get(url, params=params, headers=headers, timeout=15)
+        result = {"endpoint": name, "http_status": response.status_code}
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict):
+            raise ValueError("Unexpected response structure")
+        result["code"] = payload.get("code")
+        result["result"] = payload.get("result")
+        items = payload.get(field)
+        result["list_field_present"] = isinstance(items, list)
+        if isinstance(items, list):
+            result["device_count"] = len(items)
+            result["devices"] = [{"type": item.get("deviceType", item.get("type")),
+                                  "product_id": item.get("productId"),
+                                  "has_device_id": bool(item.get("deviceId") or item.get("deviceid") or item.get("mac"))}
+                                 for item in items if isinstance(item, dict)]
+        print(json.dumps(result, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    try:
+        inspect_devices()
+    except Exception as exc:
+        # No exception URL, credential or full account response in public logs.
+        print("READ_ONLY_DIAGNOSTIC_FAILED:", type(exc).__name__)
+        raise SystemExit(1)
