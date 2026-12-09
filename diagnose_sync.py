@@ -21,7 +21,6 @@ def inspect_devices():
     now = int(time.time())
     headers = {"apptoken": token, "User-Agent": "MiFit6.14.0 (2211133C; Android 15; Density/2.75)"}
     queries = [
-        ("binds", "https://api-mifit-cn.huami.com/v1/device/binds.json", {"userid": user_id}, "items"),
         ("lists", "https://api-mifit-cn.huami.com/v1/device/lists.json", {
             "t": now, "callid": now, "userid": user_id, "device": "android_35",
             "device_type": "android_phone", "enableMultiDevice": "false", "v": "2.0",
@@ -57,6 +56,9 @@ def inspect_devices():
                                   "product_id": item.get("productId"),
                                   "product_name": item.get("productName"),
                                   "active_status": item.get("activeStatus"),
+                                  "binding_status": item.get("binding_status"),
+                                  "status": item.get("status"),
+                                  "device_source": item.get("device_source"),
                                   "fields": sorted(item.keys()),
                                   "has_device_id": bool(item.get("deviceId") or item.get("deviceid") or item.get("mac"))}
                                  for item in items if isinstance(item, dict)]
@@ -70,4 +72,3 @@ if __name__ == "__main__":
         # No exception URL, credential or full account response in public logs.
         print("READ_ONLY_DIAGNOSTIC_FAILED:", type(exc).__name__)
         raise SystemExit(1)
-
