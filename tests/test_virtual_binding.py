@@ -28,6 +28,17 @@ def binding_scope(before, after, bind_error=False):
 
 
 class BindingTrialTests(unittest.TestCase):
+    def test_preservation_query_requests_all_devices(self):
+        tree = ast.parse((ROOT / 'bind_virtual_once.py').read_text(encoding='utf-8'))
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'get_device_list')
+        def get(url, **kwargs):
+            self.assertEqual(kwargs['params']['enableMultiDevice'], 'true')
+            return SimpleNamespace(status_code=200, json=lambda: {'code': 1, 'data': []})
+        scope = {'requests': SimpleNamespace(get=get, RequestException=RuntimeError),
+                 'time': __import__('time')}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), 'bind_virtual_once.py', 'exec'), scope)
+        self.assertEqual(scope['get_device_list']('token', 'uid'), [])
+
     def test_preserves_old_device_and_selects_verified_new_record(self):
         cache = {'bound_device_id': 'OLD', 'virtual_binding_trial': {'device_id': 'NEW', 'mac': 'AA'}}
         before = [{'deviceid': 'OLD'}]

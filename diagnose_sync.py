@@ -23,7 +23,7 @@ def inspect_devices():
     queries = [
         ("lists", "https://api-mifit-cn.huami.com/v1/device/lists.json", {
             "t": now, "callid": now, "userid": user_id, "device": "android_35",
-            "device_type": "android_phone", "enableMultiDevice": "false", "v": "2.0",
+            "device_type": "android_phone", "enableMultiDevice": "true", "v": "2.0",
             "lang": "zh_CN", "channel": "Normal", "country": "CN",
             "timezone": "Asia/Shanghai", "cv": "50813_6.14.0",
         }, "data"),
