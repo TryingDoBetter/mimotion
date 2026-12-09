@@ -2,22 +2,23 @@ name: 刷步数
 
 on:
   schedule:
-    - cron: '49 10,12,14 * * *'
+    - cron: '0 7 * * *' # 北京时间每天 15:00；GitHub 排队可能延迟。
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mimotion-daily
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
     steps:
       - name: Checkout codes
         uses: actions/checkout@v5
-        with:
-          token: ${{ secrets.PAT }} #此处PAT需要申请，教程详见：README
-      - name: Update system and install zsh
-        run: |
-          sudo -E apt-get -qq update
-          sudo -E apt-get install zsh -y
           
       - name: 初始化Python
         uses: actions/setup-python@v6
@@ -33,9 +34,12 @@ jobs:
           python3 main.py
 
       - name: persist tokens
+        if: always()
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add .
+          test -f encrypted_tokens.data || exit 0
+          git add encrypted_tokens.data
+          git diff --cached --quiet && exit 0
           git commit -m "persist tokens trigger by ${{ github.event_name }}"
           git push origin master
