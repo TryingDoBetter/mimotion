@@ -26,10 +26,21 @@ def inspect_devices():
         }, "data"),
     ]
     for name, url, params, field in queries:
-        response = requests.get(url, params=params, headers=headers, timeout=15)
+        try:
+            response = requests.get(url, params=params, headers=headers, timeout=15)
+        except requests.RequestException as exc:
+            print(json.dumps({"endpoint": name, "request_error": type(exc).__name__}))
+            continue
         result = {"endpoint": name, "http_status": response.status_code}
-        response.raise_for_status()
-        payload = response.json()
+        if response.status_code != 200:
+            print(json.dumps(result))
+            continue
+        try:
+            payload = response.json()
+        except ValueError:
+            result["invalid_json"] = True
+            print(json.dumps(result))
+            continue
         if not isinstance(payload, dict):
             raise ValueError("Unexpected response structure")
         result["code"] = payload.get("code")
@@ -52,3 +63,4 @@ if __name__ == "__main__":
         # No exception URL, credential or full account response in public logs.
         print("READ_ONLY_DIAGNOSTIC_FAILED:", type(exc).__name__)
         raise SystemExit(1)
+
