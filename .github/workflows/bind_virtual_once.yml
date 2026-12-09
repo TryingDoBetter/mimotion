@@ -1,4 +1,4 @@
-name: 一次性虚拟手环绑定试验
+name: 虚拟手环试验（仅核验）
 on:
   workflow_dispatch:
 permissions:
@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.10'
       - run: pip3 install -r requirements.txt
-      - run: python3 bind_virtual_once.py
+      - run: python3 bind_virtual_once.py --verify-only
         env:
           CONFIG: ${{ secrets.CONFIG }}
           AES_KEY: ${{ secrets.AES_KEY }}

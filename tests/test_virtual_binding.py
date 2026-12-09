@@ -77,6 +77,13 @@ class BindingTrialTests(unittest.TestCase):
         self.assertEqual(state['posts'], 0)
         self.assertEqual(cache['bound_device_id'], 'NEW')
 
+    def test_verify_only_never_sends_binding_request(self):
+        cache = {'virtual_binding_trial': {'device_id': 'NEW', 'mac': 'AA'}}
+        bind, state, save = binding_scope([{'deviceid': 'OLD'}], [])
+        with self.assertRaises(ValueError):
+            bind('token', 'uid', cache, save, allow_create=False)
+        self.assertEqual(state['posts'], 0)
+
     def test_full_login_refresh_preserves_chosen_device_and_trial(self):
         tree = ast.parse((ROOT / 'main.py').read_text(encoding='utf-8'))
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == 'MiMotionRunner')

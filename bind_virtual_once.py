@@ -4,6 +4,7 @@ Protocol: sagehere/steps ea4914039b7699ea839ed2c128a32ae9271076fa.
 import json
 import os
 import secrets
+import sys
 import time
 import requests
 import main
@@ -67,13 +68,15 @@ def bind_virtual_device(app_token, userid, device_mac, device_id, client=request
 
 
 
-def bind_once(token, user_id, cache, save, client=requests):
+def bind_once(token, user_id, cache, save, client=requests, allow_create=True):
     before = get_device_list(token, user_id, client=client)
     before_ids = {str(item["deviceid"]).replace(":", "").upper() for item in before if item.get("deviceid")}
     if len(before_ids) != len(before):
         raise ValueError("Cannot identify every existing device; no binding attempted")
     trial = cache.get("virtual_binding_trial")
     if trial is None:
+        if not allow_create:
+            raise ValueError("Verification only: no trial metadata; no binding allowed")
         mac_raw = secrets.token_hex(6).upper()
         trial = {"device_id": secrets.token_hex(8).upper(),
                  "mac": ":".join(mac_raw[i:i+2] for i in range(0, 12, 2))}
@@ -84,6 +87,8 @@ def bind_once(token, user_id, cache, save, client=requests):
         trial["previous_bound_device_id"] = cache.get("bound_device_id")
     expected = set(trial["before_ids"])
     if new_id not in before_ids:
+        if not allow_create:
+            raise ValueError("Verification only: trial record missing; no binding allowed")
         if trial.get("attempted"):
             raise ValueError("Previous trial not visible; no automatic repeat binding")
         trial["attempted"] = True
@@ -105,7 +110,7 @@ def bind_once(token, user_id, cache, save, client=requests):
                       "upload_device_changed_to_trial": True}))
 
 
-def execute_trial():
+def execute_trial(allow_create=False):
     config = json.loads(os.environ["CONFIG"])
     main.aes_key = os.environ["AES_KEY"].encode("utf-8")
     main.user_tokens = main.prepare_user_tokens()
@@ -114,14 +119,17 @@ def execute_trial():
     if not token or not runner.user_id:
         raise ValueError("Authentication failed")
     try:
-        bind_once(token, runner.user_id, main.user_tokens[runner.user], main.persist_user_tokens)
+        bind_once(token, runner.user_id, main.user_tokens[runner.user], main.persist_user_tokens,
+                  allow_create=allow_create)
     finally:
         main.persist_user_tokens()
 
 
 if __name__ == "__main__":
     try:
-        execute_trial()
+        if sys.argv[1:] != ["--verify-only"]:
+            raise ValueError("This completed trial now permits --verify-only; creating another device is disabled")
+        execute_trial(allow_create=False)
     except Exception as exc:
         # Never print response bodies, URLs with tokens, device IDs, or credentials.
         print("VIRTUAL_BINDING_TRIAL_FAILED:", type(exc).__name__)
