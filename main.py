@@ -160,7 +160,8 @@ class MiMotionRunner:
             self.log_str += f"登录提取的 access_token 无效：{msg}"
             return None
 
-        user_token_info = dict()
+        # Preserve the selected upload device and the authorized trial/rollback metadata.
+        user_token_info = dict(user_token_info or {})
         user_token_info["access_token"] = access_token
         user_token_info["login_token"] = login_token
         user_token_info["app_token"] = app_token
