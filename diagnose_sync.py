@@ -10,10 +10,14 @@ import main
 def inspect_devices():
     config = json.loads(os.environ["CONFIG"])
     main.aes_key = os.environ["AES_KEY"].encode("utf-8")
-    cached = main.prepare_user_tokens().get(config["USER"], {})
-    token, user_id = cached.get("app_token"), cached.get("user_id")
+    main.user_tokens = main.prepare_user_tokens()
+    runner = main.MiMotionRunner(config["USER"], config["PWD"])
+    token = runner.login()
+    user_id = runner.user_id
     if not token or not user_id:
-        raise ValueError("No cached login; no login or mutation attempted")
+        raise ValueError("Authentication failed")
+    main.persist_user_tokens()
+    print("AUTHENTICATED_DEVICE_QUERY; no step submission or device mutation")
     now = int(time.time())
     headers = {"apptoken": token, "User-Agent": "MiFit6.14.0 (2211133C; Android 15; Density/2.75)"}
     queries = [
@@ -63,4 +67,3 @@ if __name__ == "__main__":
         # No exception URL, credential or full account response in public logs.
         print("READ_ONLY_DIAGNOSTIC_FAILED:", type(exc).__name__)
         raise SystemExit(1)
-
